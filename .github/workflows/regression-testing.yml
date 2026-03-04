@@ -1,0 +1,55 @@
+name: Nightly Regression Testing
+
+on:
+  schedule:
+    # Run every night at 12:00 AM UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    # Allow manual execution for debugging or one-off tests
+
+jobs:
+  regression-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Cypress run
+      uses: cypress-io/github-action@v6
+      with:
+        # Assuming we need to build or start a server before running tests
+        # build: npm run build
+        # start: npm start
+        # wait-on: 'http://localhost:3000'
+        command: npm run test:regression
+      env:
+        # In a real scenario, use secrets for sensitive information
+        CYPRESS_BASE_URL: ${{ secrets.TEST_BASE_URL }}
+        CYPRESS_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+        CYPRESS_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+
+    - name: Upload Screenshots
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: cypress-screenshots
+        path: cypress/screenshots
+        retention-days: 30
+
+    - name: Upload Videos
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: cypress-videos
+        path: cypress/videos
+        retention-days: 30
+
+    - name: Send Slack Notification (Optional)
+      if: failure()
+      uses: rtCamp/action-slack-notify@v2
+      env:
+        SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+        SLACK_TITLE: "🚨 Regression Detected in Nightly Build"
+        SLACK_MESSAGE: "Nightly regression tests failed. Check the report: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        SLACK_COLOR: "#FF0000"
