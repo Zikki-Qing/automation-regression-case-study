@@ -6,7 +6,20 @@ Automated regression tests act as a "safety net" for our product's most critical
 - **Confidence in Complexity**: When working with complex data logic, a small change can have ripples across the entire system. Automation allows us to verify these ripples with confidence.
 - **Data Integrity**: In a data-driven product, accuracy is everything. Regression tests ensure that transformations remain mathematically and logically correct.
 
-## 2. Developer Confidence
+## 2. Tiered Testing Strategy: Smoke vs. Regression
+To balance speed and thoroughness, I implemented a tiered testing strategy:
+
+### Smoke Tests (The "Health Check")
+- **Purpose**: Rapidly verify that the application is functional and "healthy" enough for more extensive testing.
+- **Scope**: Focuses on core paths like login, data upload, and basic UI navigation.
+- **Benefit**: Provides immediate feedback on major breakage, allowing developers to catch "show-stopper" bugs within minutes.
+
+### Regression Tests (The "Deep Dive")
+- **Purpose**: Thoroughly verify complex business logic and edge cases that are most susceptible to regressions.
+- **Scope**: Covers all data transformation types (Pivot, Unpivot, Regex Filter, etc.) with various datasets.
+- **Benefit**: Ensures that long-standing features remain functional as the product evolves, maintaining high user trust.
+
+## 3. Developer Confidence
 When developers know that a comprehensive regression suite is running nightly, they feel more confident in:
 - **Refactoring**: Changing existing code without fear of breaking unrelated features.
 - **Fast Iteration**: Pushing new features more frequently, knowing that any regression will be caught quickly.

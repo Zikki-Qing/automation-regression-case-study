@@ -16,71 +16,82 @@ In a fast-moving product development environment, frequent code changes often le
 ---
 
 ## Approach
-I designed and implemented an automated end-to-end (E2E) regression testing suite using **Cypress** and **TypeScript**. 
+I designed and implemented an automated testing suite using **Cypress** and **TypeScript**, which includes:
+- **Smoke Tests**: A set of lightweight tests that run on every deployment to verify critical core paths (e.g., login, workspace access, and basic UI navigation).
+- **Regression Tests**: A comprehensive suite of end-to-end (E2E) tests that run nightly to verify complex data transformations and ensure no new regressions were introduced.
 
 ### Key Design Principles:
-- **Nightly Execution**: Automated runs scheduled via GitHub Actions to detect regressions every 24 hours.
-- **Modular Test Design**: Test scenarios are structured by transformation type for easy maintenance and scalability.
+- **Nightly Execution**: Automated regression runs scheduled via GitHub Actions every 24 hours.
+- **Commit-level Smoke Tests**: Fast-running smoke tests can be triggered to verify basic functionality before merging.
+- **Modular Test Design**: Test scenarios are structured by functionality (Smoke vs. Regression) for easy maintenance and scalability.
 - **Clear Reporting**: Detailed HTML reports with screenshots and video recordings for rapid debugging.
 - **Zero Proprietary Code**: This case study demonstrates the *architecture* and *engineering logic* without using any company-specific code.
 
 ---
 
 ## Testing Strategy
-The strategy focuses on high-risk data transformations where logic errors are most likely to occur. Each test case follows a standard pattern:
+The strategy follows a tiered approach to balance speed and coverage:
+
+### 1. Smoke Tests (Critical Path)
+Focuses on the most vital user workflows that *must* work for the product to be functional:
+- **Authentication**: Ensuring users can log in and out safely.
+- **Project Navigation**: Verifying the core workspace and navigation menu functionality.
+- **Basic UI Check**: Confirming that key UI components are rendered correctly.
+
+### 2. Regression Tests (High-Risk Transformations)
+The strategy focuses on complex data transformations where logic errors are most likely to occur. Each test case follows a standard pattern:
 1. **Input Generation**: Create a controlled dataset for the transformation.
 2. **Action Execution**: Perform the transformation (Pivot, Unpivot, etc.) via the UI or API.
 3. **Assertion**: Compare the actual output against an expected "Golden Dataset."
-
-### Example Scenarios Covered:
-- **Pivot**: Verifying that row values are correctly transformed into column headers without data loss.
-- **Unpivot**: Ensuring column headers are correctly flattened into row values.
-- **Regex Filter**: Testing complex pattern matching and edge cases (e.g., empty strings, special characters).
-- **Drop Columns**: Confirming that specified columns are removed while all others remain intact.
 
 ---
 
 ## CI Design
 The system is integrated into a nightly CI pipeline using GitHub Actions. 
-- **Trigger**: Runs every night at 12:00 AM UTC (`cron: '0 0 * * *'`).
+- **Trigger**: 
+    - **Regression**: Runs every night at 12:00 AM UTC (`cron: '0 0 * * *'`).
+    - **Smoke**: Can be triggered on specific branch pushes or manually for immediate feedback.
 - **Environment**: Executes tests in a headless browser environment on GitHub-hosted runners (Ubuntu).
 - **Artifacts**: Uploads Cypress screenshots and videos on every run for inspection.
-- **Feedback Loop**: Alerts are sent to the engineering team if any regression is detected.
+- **Feedback Loop**: Alerts are sent to the engineering team if any regression or smoke test failure is detected.
 
 ---
 
 ## Example Tests
 Simplified test structure showing the implementation of high-risk transformation scenarios using Cypress:
 
+### Smoke Test Example:
 ```typescript
-describe('Data Transformation Regression Tests', () => {
+describe('Smoke Tests - Critical Workflows', () => {
+  it('should allow user login and navigate to workspace', () => {
+    cy.visit('/login');
+    cy.get('[data-testid="email-input"]').type('test-user@example.com');
+    cy.get('[data-testid="password-input"]').type('password123');
+    cy.get('[data-testid="login-button"]').click();
 
-  beforeEach(() => {
-    cy.visit('/workspace');
+    // Verify successful login and navigation to the core workspace
+    cy.url().should('include', '/workspace');
+    cy.get('.nav-sidebar').should('be.visible');
   });
+});
+```
+(See full examples in `examples/smoke.cy.ts`)
 
+### Regression Test Example (Pivot):
+```typescript
+describe('Regression Tests - Data Transformation', () => {
   it('should correctly apply Pivot transformation', () => {
-    // 1. Upload sample dataset
-    // 2. Configure Pivot: Rows as "Category", Values as "Amount"
+    cy.visit('/workspace');
+    // 1. Configure Pivot: Rows as "Category", Values as "Amount"
     cy.get('[data-testid="pivot-rows"]').select('Category');
     cy.get('[data-testid="pivot-values"]').select('Amount');
     cy.get('[data-testid="apply-button"]').click();
 
-    // 3. Assertion: Verify column headers and data integrity
+    // 2. Assertion: Verify column headers and data integrity
     cy.get('.table-header').then(($headers) => {
       const texts = $headers.map((i, el) => Cypress.$(el).text()).get();
       expect(texts).to.include('Category_A');
     });
-  });
-
-  it('should filter data using Regex pattern', () => {
-    // 1. Enter email regex pattern
-    const emailPattern = '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$';
-    cy.get('[data-testid="regex-input"]').type(emailPattern);
-    cy.get('[data-testid="apply-button"]').click();
-
-    // 2. Assertion: Ensure only rows matching the regex remain
-    cy.get('.data-row').should('have.length', 5);
   });
 });
 ```
